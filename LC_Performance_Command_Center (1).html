@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LC Performance Command Center</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#061326;
+  --bg-grad-1:#081a33;
+  --card:#0B1D33;
+  --card-2:#0E2340;
+  --border:rgba(255,215,0,0.25);
+  --border-soft:rgba(255,215,0,0.14);
+  --glow:0 0 25px rgba(255,215,0,0.13);
+  --radius:16px;
+  --txt:#EAF2FF;
+  --txt-dim:#8FA5C4;
+  --txt-faint:#5B7290;
+
+  --blue:#FFD700;      /* Admissions — Royal Gold */
+  --green:#00C896;     /* Revenue — Emerald Gold */
+  --orange:#FFB800;    /* Collection — Amber Gold */
+  --pink:#FF7EB6;      /* Quality — Rose Gold */
+  --cyan:#00D9FF;      /* Productivity — Cyan Gold */
+  --purple:#A855F7;    /* Lead Funnel — Purple Gold */
+  --lime:#84CC16;       /* Target Achievement — Lime Gold */
+  --red:#FF4D4F;        /* Risk / Critical — Luxury Red */
+  --amber:#FFB800;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:'Inter',-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(255,215,0,.07), transparent 60%),
+    radial-gradient(900px 650px at 100% 0%, rgba(168,85,247,.06), transparent 55%),
+    var(--bg);
+  color:var(--txt);
+  min-height:100vh;
+}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:rgba(255,215,0,.25);border-radius:8px;}
+
+.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh;}
+
+/* ---------- SIDEBAR ---------- */
+.sidebar{
+  background:linear-gradient(180deg,#081a33,#04101f);
+  border-right:1px solid var(--border-soft);
+  padding:22px 14px;position:sticky;top:0;height:100vh;
+  display:flex;flex-direction:column;
+}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px 18px;}
+.brand-badge{
+  width:38px;height:38px;border-radius:10px;flex:none;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  display:flex;align-items:center;justify-content:center;font-weight:700;color:#04101f;
+  box-shadow:0 0 20px rgba(255,215,0,.4);font-size:14px;
+}
+.brand-name{font-weight:700;font-size:15.5px;letter-spacing:.3px;}
+.brand-sub{font-size:9.5px;color:var(--txt-faint);letter-spacing:.6px;text-transform:uppercase;margin-top:1px;}
+.sidebar-divider{height:1px;margin:4px 8px 14px;background:linear-gradient(90deg,transparent,rgba(255,215,0,.35),transparent);}
+
+.nav{flex:1;overflow-y:auto;}
+.nav-item{
+  display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:10px;margin-bottom:2px;
+  color:var(--txt-dim);font-size:13px;font-weight:500;cursor:pointer;border:1px solid transparent;
+  transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.nav-item svg{width:16px;height:16px;flex:none;opacity:.75;}
+.nav-item:hover{background:rgba(255,215,0,.06);color:var(--txt);}
+.nav-item.active{
+  background:linear-gradient(90deg,rgba(255,215,0,.18),rgba(255,215,0,.02));
+  color:var(--blue);border-color:var(--border);
+  box-shadow:inset 0 0 0 1px rgba(255,215,0,.12);
+}
+.nav-item.active svg{opacity:1;stroke:var(--blue);}
+
+.sidebar-widget{
+  margin-top:12px;padding:14px;border-radius:12px;
+  background:var(--card);border:1px solid var(--border);box-shadow:var(--glow);
+  text-align:center;
+}
+.sidebar-widget .label{font-size:9.5px;color:var(--txt-faint);letter-spacing:.6px;text-transform:uppercase;font-weight:600;}
+.sidebar-widget .value{font-size:26px;font-weight:700;margin-top:4px;
+  background:linear-gradient(135deg,#EAF2FF,var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;}
+
+/* ---------- MAIN ---------- */
+.main{padding:20px 26px 60px;min-width:0;}
+
+.topbar{
+  display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;
+  background:linear-gradient(180deg,var(--card-2),var(--card));
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px 22px;margin-bottom:18px;position:relative;overflow:hidden;
+}
+.topbar::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--blue),var(--cyan),var(--blue),transparent);opacity:.75;
+}
+.topbar h1{font-size:21px;margin:0;font-weight:700;letter-spacing:.2px;}
+.topbar p{margin:3px 0 0;color:var(--txt-dim);font-size:12px;letter-spacing:.2px;}
+.topbar-left{min-width:220px;}
+.topbar-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+.refresh-btn{
+  display:flex;align-items:center;gap:7px;background:linear-gradient(135deg,var(--blue),#C99700);
+  color:#04101f;border:none;border-radius:10px;padding:9px 16px;font-weight:700;font-size:12.5px;
+  cursor:pointer;box-shadow:0 0 18px rgba(255,215,0,.35);transition:transform .15s ease;
+}
+.refresh-btn:hover{transform:translateY(-1px);}
+.refresh-btn svg{width:14px;height:14px;}
+.import-btn{
+  display:flex;align-items:center;gap:7px;background:transparent;
+  color:var(--blue);border:1px solid var(--border);border-radius:10px;padding:9px 16px;font-weight:700;font-size:12.5px;
+  cursor:pointer;transition:background .15s ease,transform .15s ease;
+}
+.import-btn:hover{background:rgba(255,215,0,.08);transform:translateY(-1px);}
+.import-btn svg{width:14px;height:14px;}
+.import-status{font-size:10.5px;max-width:260px;text-align:right;}
+.import-status.ok{color:var(--green);}
+.import-status.err{color:var(--red);}
+.reset-btn{
+  background:transparent;border:1px solid var(--border-soft);color:var(--txt-faint);border-radius:8px;
+  padding:7px 10px;font-size:11px;cursor:pointer;font-family:inherit;
+}
+.reset-btn:hover{color:var(--txt);border-color:var(--border);}
+.last-updated{font-size:10.5px;color:var(--txt-faint);}
+
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;width:100%;margin-top:14px;}
+.filter-group label{display:block;font-size:9px;color:var(--txt-faint);margin-bottom:4px;letter-spacing:.6px;text-transform:uppercase;font-weight:600;}
+select,input[type=date]{
+  background:#071427;color:var(--txt);border:1px solid var(--border);border-radius:8px;
+  padding:7px 10px;font-size:12px;min-width:120px;outline:none;font-family:inherit;
+}
+select:focus,input:focus{border-color:var(--blue);}
+
+/* ---------- KPI SECTIONS ---------- */
+.kpi-section{
+  border-radius:var(--radius);border:1px solid var(--sc,var(--border));background:var(--card);
+  padding:16px 18px 18px;margin-bottom:16px;box-shadow:0 0 22px var(--sg,rgba(255,215,0,.08));
+  position:relative;overflow:hidden;
+}
+.kpi-section::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:2px;background:var(--sc,var(--blue));opacity:.65;
+}
+.kpi-section-head{display:flex;align-items:center;gap:9px;margin-bottom:14px;}
+.kpi-section-head .dot{width:9px;height:9px;border-radius:50%;background:var(--sc,var(--blue));box-shadow:0 0 10px var(--sc,var(--blue));}
+.kpi-section-head h2{font-size:13px;letter-spacing:1px;text-transform:uppercase;margin:0;color:var(--txt);font-weight:700;}
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr) 140px;gap:12px;align-items:stretch;}
+.kpi-card{
+  background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;padding:12px 14px;
+  display:flex;flex-direction:column;justify-content:center;gap:5px;min-height:78px;
+}
+.kpi-card .k-label{font-size:9.5px;color:var(--txt-faint);letter-spacing:.4px;text-transform:uppercase;font-weight:600;}
+.kpi-card .k-value{font-size:19px;font-weight:700;color:var(--txt);}
+.kpi-card .k-delta{font-size:10.5px;font-weight:600;}
+.k-delta.up{color:var(--green);}
+.k-delta.down{color:var(--red);}
+.gauge-card{
+  background:var(--card-2);border:1px solid var(--border-soft);border-radius:12px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;
+}
+.gauge{position:relative;width:78px;height:78px;border-radius:50%;}
+.gauge .inner{position:absolute;inset:8px;border-radius:50%;background:var(--card-2);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.gauge .pct{font-size:15px;font-weight:700;}
+.gauge-label{font-size:8.5px;color:var(--txt-faint);text-transform:uppercase;letter-spacing:.5px;font-weight:600;text-align:center;}
+
+/* section theme accents */
+.theme-blue{--sc:var(--blue);--sg:rgba(255,215,0,.12);}
+.theme-green{--sc:var(--green);--sg:rgba(0,200,150,.12);}
+.theme-orange{--sc:var(--orange);--sg:rgba(255,184,0,.12);}
+.theme-pink{--sc:var(--pink);--sg:rgba(255,126,182,.12);}
+.theme-cyan{--sc:var(--cyan);--sg:rgba(0,217,255,.12);}
+
+/* ---------- ROWS / CARDS ---------- */
+.row{display:grid;gap:16px;margin-bottom:16px;}
+.row-2{grid-template-columns:1fr 1fr;}
+.row-4{grid-template-columns:repeat(4,1fr);}
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;box-shadow:var(--glow);min-width:0;
+}
+.card h3{font-size:12.5px;letter-spacing:.8px;text-transform:uppercase;margin:0 0 12px;color:var(--txt);font-weight:700;
+  display:flex;align-items:center;gap:8px;}
+.card h3 .bar{width:4px;height:14px;border-radius:2px;background:var(--blue);}
+.chart-wrap{position:relative;height:230px;}
+.chart-wrap.short{height:180px;}
+.chart-wrap.tall{height:290px;}
+
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead th{
+  text-align:left;font-size:9.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--txt-faint);
+  font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border-soft);
+}
+tbody td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--txt-dim);}
+tbody tr:hover{background:rgba(255,215,0,.04);}
+tbody td b{color:var(--txt);}
+.table-scroll{max-height:290px;overflow-y:auto;}
+
+.pill{padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;display:inline-block;}
+.risk-Low{background:rgba(0,200,150,.15);color:var(--green);}
+.risk-Medium{background:rgba(255,184,0,.15);color:var(--amber);}
+.risk-High{background:rgba(255,77,79,.16);color:var(--red);}
+
+.mini-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
+.mini-kpi{background:var(--card-2);border:1px solid var(--border-soft);border-radius:10px;padding:10px 12px;}
+.mini-kpi span{display:block;font-size:9px;color:var(--txt-faint);text-transform:uppercase;letter-spacing:.4px;font-weight:600;}
+.mini-kpi strong{font-size:16px;font-weight:700;}
+
+.gauge-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.gauge-row .gauge-card{min-height:150px;}
+.gauge-row .gauge{width:88px;height:88px;}
+
+@media (max-width:1300px){
+  .kpi-grid{grid-template-columns:repeat(3,1fr);}
+  .row-4{grid-template-columns:repeat(2,1fr);}
+}
+body.compact .card{padding:11px 13px;}
+body.compact .kpi-section{padding:11px 13px 13px;}
+body.compact .chart-wrap{height:170px;}
+body.compact .chart-wrap.tall{height:220px;}
+body.compact .chart-wrap.short{height:140px;}
+body.compact .kpi-card{min-height:62px;padding:9px 11px;}
+body.compact .row,body.compact .kpi-section{margin-bottom:11px;}
+
+@media (max-width:900px){
+  .app{grid-template-columns:1fr;}
+  .sidebar{position:relative;height:auto;}
+  .row-2,.row-4{grid-template-columns:1fr;}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);}
+  .mini-kpis{grid-template-columns:repeat(2,1fr);}
+  .gauge-row{grid-template-columns:repeat(2,1fr);}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-badge">LC</div>
+      <div>
+        <div class="brand-name">LC Analytics</div>
+        <div class="brand-sub">Command Center</div>
+      </div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <nav class="nav" id="navList"></nav>
+    <div class="sidebar-widget">
+      <div class="label">Total LCs</div>
+      <div class="value" id="totalLcWidget">--</div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main">
+
+    <!-- TOPBAR -->
+    <div class="topbar" id="topSection">
+      <div class="topbar-left">
+        <h1>LC Performance Command Center</h1>
+        <p>Track | Convert | Collect | Retain | Grow Revenue</p>
+      </div>
+      <div class="topbar-right">
+        <div style="display:flex;gap:10px;">
+          <button class="import-btn" id="importBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+            Import Data
+          </button>
+          <input type="file" id="importFile" accept=".xlsx,.xls,.csv" style="display:none;">
+          <button class="import-btn" id="gsheetBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            Connect Google Sheet
+          </button>
+          <button class="refresh-btn" id="refreshBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+            Refresh
+          </button>
+        </div>
+        <div class="last-updated">Last updated: <span id="lastUpdated">--</span></div>
+        <div class="import-status" id="importStatus"></div>
+      </div>
+      <div class="filters">
+        <div class="filter-group"><label>LC Name</label><select id="fLc"><option value="">All LCs</option></select></div>
+        <div class="filter-group"><label>Manager</label><select id="fManager"><option value="">All Managers</option></select></div>
+        <div class="filter-group"><label>Branch</label><select id="fBranch"><option value="">All Branches</option></select></div>
+        <div class="filter-group"><label>Course</label><select id="fCourse"><option value="">All Courses</option></select></div>
+        <div class="filter-group"><label>Batch</label><select id="fBatch"><option value="">All Batches</option></select></div>
+        <div class="filter-group"><label>From</label><input type="date" id="fFrom"></div>
+        <div class="filter-group"><label>To</label><input type="date" id="fTo"></div>
+        <div class="filter-group"><label>&nbsp;</label><button class="reset-btn" id="resetDataBtn">Reset to Sample Data</button></div>
+      </div>
+    </div>
+
+    <!-- KPI SECTIONS -->
+    <div id="kpiSectionsHost"></div>
+
+    <!-- ROW 2 -->
+    <div class="row row-4" id="rowExec">
+      <div class="card"><h3><span class="bar"></span>Top 10 LCs by Revenue</h3><div class="chart-wrap"><canvas id="chartTop10"></canvas></div></div>
+      <div class="card"><h3><span class="bar"></span>Bottom 10 LCs by Revenue</h3><div class="chart-wrap"><canvas id="chartBottom10"></canvas></div></div>
+      <div class="card"><h3><span class="bar"></span>Revenue Contribution %</h3><div class="chart-wrap"><canvas id="chartDonut"></canvas></div></div>
+      <div class="card"><h3><span class="bar"></span>Course Wise Performance</h3>
+        <div class="table-scroll"><table><thead><tr><th>Course</th><th>Admissions</th><th>Revenue</th><th>Collection %</th><th>Discontinue %</th></tr></thead><tbody id="courseTableBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- ROW 3 -->
+    <div class="row row-4" id="rowFunnel">
+      <div class="card" id="cardLeadFunnel"><h3><span class="bar"></span>Lead Funnel</h3><div class="chart-wrap tall" id="funnelHost"></div></div>
+      <div class="card"><h3><span class="bar"></span>Target vs Achievement</h3>
+        <div class="gauge-row" id="achievementGauges"></div>
+      </div>
+      <div class="card" id="cardDiscontinue">
+        <h3><span class="bar"></span>Discontinue Analysis</h3>
+        <div class="mini-kpis" id="discontinueKpis"></div>
+        <div class="chart-wrap short"><canvas id="chartDiscontinueLc"></canvas></div>
+      </div>
+      <div class="card" id="cardCollectionAnalysis">
+        <h3><span class="bar"></span>Collection Analysis</h3>
+        <div class="mini-kpis" id="collectionKpis"></div>
+        <div class="chart-wrap short"><canvas id="chartAging"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ROW 4 : TREND -->
+    <div class="row" style="grid-template-columns:1fr;" id="rowTrend">
+      <div class="card"><h3><span class="bar"></span>Trend Analysis — 12 Month</h3><div class="chart-wrap tall"><canvas id="chartTrend"></canvas></div></div>
+    </div>
+
+    <!-- ROW 5 : MANAGER -->
+    <div class="row" style="grid-template-columns:1fr;" id="rowManager">
+      <div class="card"><h3><span class="bar"></span>Manager Wise Performance</h3>
+        <div class="table-scroll"><table><thead><tr><th>Manager</th><th>LC Count</th><th>Admissions</th><th>Revenue</th><th>Collection %</th><th>Achievement %</th></tr></thead><tbody id="managerTableBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- ROW 6 : SCORECARD -->
+    <div class="row" style="grid-template-columns:1fr;" id="rowScorecard">
+      <div class="card"><h3><span class="bar"></span>LC Scorecard</h3>
+        <div class="table-scroll"><table><thead><tr><th>LC Name</th><th>Admission</th><th>Revenue</th><th>Collection</th><th>Conversion</th><th>Retention</th><th>Attendance</th><th>Total Score</th><th>Rank</th></tr></thead><tbody id="scorecardBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- ROW 7 : STUDENT TRACKER -->
+    <div class="row" style="grid-template-columns:1fr;" id="rowStudentTracker">
+      <div class="card"><h3><span class="bar"></span>Student Tracker</h3>
+        <div class="table-scroll"><table><thead><tr><th>Student</th><th>LC Name</th><th>Course</th><th>Fee</th><th>Paid</th><th>Balance</th><th>Due Date</th><th>Risk</th></tr></thead><tbody id="studentTableBody"></tbody></table></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+/* ============================================================
+   ICONS
+============================================================ */
+const ICONS = {
+  grid:'<path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/>',
+  user:'<path d="M20 21a8 8 0 1 0-16 0"/><circle cx="12" cy="8" r="4"/>',
+  bar:'<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-8"/>',
+  wallet:'<path d="M21 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2z"/><path d="M16 12h.01"/>',
+  filter:'<path d="M4 4h16l-6 8v6l-4 2v-8z"/>',
+  userx:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 9l4 4M21 9l-4 4"/>',
+  trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 0 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 0 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 0 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 0 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/>'
+};
+/* Each item: [label, icon, action-type, action-value]
+   action-type "scroll" -> scrolls to the element with that id
+   action-type "export" -> downloads current filtered LC data as CSV
+   action-type "print"  -> opens browser print dialog
+   action-type "settings" -> toggles compact density mode */
+const NAV_ITEMS = [
+  ['Executive Summary','grid','scroll','topSection',true],
+  ['LC Performance','user','scroll','rowScorecard'],
+  ['Revenue Analysis','bar','scroll','section-revenue'],
+  ['Collection Analysis','wallet','scroll','cardCollectionAnalysis'],
+  ['Lead Funnel','filter','scroll','cardLeadFunnel'],
+  ['Discontinue Analysis','userx','scroll','cardDiscontinue'],
+  ['Trend Analysis','trend','scroll','rowTrend'],
+  ['Manager Dashboard','users','scroll','rowManager'],
+  ['Student Tracker','book','scroll','rowStudentTracker'],
+  ['Reports','file','print'],
+  ['Data Export','download','export'],
+  ['Settings','gear','settings']
+];
+document.getElementById('navList').innerHTML = NAV_ITEMS.map(([label,icon,,,active])=>
+  `<div class="nav-item${active?' active':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS[icon]}</svg>${label}</div>`
+).join('');
+
+function exportFilteredCsv(){
+  const data=getFiltered();
+  if(!data.length){alert('No rows match the current filters.');return;}
+  const keys=Object.keys(data[0]);
+  const csv=[keys.join(','),...data.map(r=>keys.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='LC_Performance_Export.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),500);
+}
+
+document.getElementById('navList').addEventListener('click',e=>{
+  const item = e.target.closest('.nav-item'); if(!item) return;
+  const idx = [...item.parentNode.children].indexOf(item);
+  const [,,type,value] = NAV_ITEMS[idx];
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  item.classList.add('active');
+
+  if(type==='scroll'){
+    const target=document.getElementById(value);
+    if(target) target.scrollIntoView({behavior:'smooth',block:'start'});
+  } else if(type==='export'){
+    exportFilteredCsv();
+  } else if(type==='print'){
+    window.print();
+  } else if(type==='settings'){
+    document.body.classList.toggle('compact');
+  }
+});
+
+/* ============================================================
+   SEEDED RANDOM + MOCK DATA
+============================================================ */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rnd = mulberry32(20260724);
+const rBetween=(lo,hi)=>lo+rnd()*(hi-lo);
+const rInt=(lo,hi)=>Math.round(rBetween(lo,hi));
+const pick=arr=>arr[Math.floor(rnd()*arr.length)];
+
+const BRANCHES=['BLR','BBSR','DEL','PUNE','HYD'];
+const COURSES=['Data Science','Full Stack Dev','Cloud Computing','Digital Marketing','Business Analytics'];
+const COURSE_TICKET={'Data Science':62000,'Full Stack Dev':48000,'Cloud Computing':55000,'Digital Marketing':32000,'Business Analytics':45000};
+const MANAGERS=['R. Sharma','A. Nair','S. Gupta','P. Iyer','K. Verma'];
+const BATCHES=['2025-A','2025-B','2025-C','2026-A'];
+const LC_NAMES=['Ananya Rao','Vikram Singh','Priya Menon','Rohan Das','Sneha Kulkarni','Arjun Reddy','Divya Pillai','Karthik Iyer','Meera Joshi','Aditya Kapoor','Neha Shetty','Rahul Bose','Isha Malhotra','Siddharth Rao','Pooja Nair','Manish Tiwari','Kavya Krishnan','Varun Chatterjee','Ritu Agarwal','Suresh Pillai','Anjali Desai','Nikhil Bhatt','Deepika Menon','Harsh Vora'];
+const STUDENT_FIRST=['Aarav','Vivaan','Aditi','Ishaan','Diya','Kabir','Myra','Reyansh','Anika','Vihaan','Sara','Advik','Riya','Arnav','Tara','Dhruv','Navya','Yash','Kiara','Om'];
+const STUDENT_LAST=['Sharma','Verma','Gupta','Reddy','Iyer','Nair','Menon','Kapoor','Das','Rao','Bhatt','Chatterjee','Pillai','Desai','Malhotra'];
+
+const SAMPLE_RAW = LC_NAMES.map((name,i)=>{
+  const branch=BRANCHES[i%BRANCHES.length];
+  const course=COURSES[i%COURSES.length];
+  const manager=MANAGERS[i%MANAGERS.length];
+  const batch=pick(BATCHES);
+  const admissionsTarget=rInt(20,40);
+  const admissions=Math.max(4,Math.round(admissionsTarget*rBetween(0.6,1.18)));
+  const ticket=COURSE_TICKET[course]*rBetween(0.85,1.15);
+  const revenueTarget=Math.round(admissionsTarget*ticket);
+  const revenue=Math.round(admissions*ticket);
+  const paidAmount=Math.round(revenue*rBetween(0.62,0.95));
+  const outstanding=Math.max(0,revenue-paidAmount);
+  const overdue=Math.round(outstanding*rBetween(0.2,0.55));
+  const discontinued=Math.round(admissions*rBetween(0.03,0.16));
+  const activeStudents=Math.max(0,admissions-discontinued);
+  const leads=Math.round(admissions*rBetween(3.2,5.8));
+  const contacted=Math.round(leads*rBetween(0.68,0.94));
+  const demoGiven=Math.round(contacted*rBetween(0.4,0.68));
+  const refundCases=rInt(0,3);
+  const satisfaction=+(rBetween(3.6,4.9)).toFixed(1);
+  const todayAdmissions=rInt(0,3);
+  const mtdAdmissions=Math.round(admissions*rBetween(0.15,0.35));
+  const admissionsGrowth=+(rBetween(-8,22)).toFixed(1);
+  const revenueGrowth=+(rBetween(-6,26)).toFixed(1);
+  const attendanceScore=rInt(68,98);
+  return {id:'LC'+(1000+i),name,branch,course,manager,batch,admissionsTarget,admissions,revenueTarget,revenue,
+    paidAmount,outstanding,overdue,discontinued,activeStudents,leads,contacted,demoGiven,refundCases,satisfaction,
+    todayAdmissions,mtdAdmissions,admissionsGrowth,revenueGrowth,attendanceScore};
+});
+
+const SAMPLE_STUDENTS=[];
+for(let i=0;i<48;i++){
+  const lc=pick(SAMPLE_RAW);
+  const fee=Math.round(COURSE_TICKET[lc.course]*rBetween(0.9,1.1));
+  const paidRatio=rBetween(0.25,1);
+  const paid=Math.round(fee*paidRatio);
+  const balance=Math.max(0,fee-paid);
+  const balancePct=fee?balance/fee:0;
+  const risk = balancePct>0.5?'High':balancePct>0.15?'Medium':'Low';
+  const due=new Date(2026,6,rInt(1,28));
+  SAMPLE_STUDENTS.push({
+    name:pick(STUDENT_FIRST)+' '+pick(STUDENT_LAST),
+    lc:lc.name, course:lc.course, fee, paid, balance,
+    due:due.toISOString().slice(0,10), risk
+  });
+}
+
+/* RAW / STUDENTS are the live, mutable datasets the whole dashboard renders from.
+   They start out as the sample data, and get replaced wholesale when a file is imported. */
+let RAW = SAMPLE_RAW;
+let STUDENTS = SAMPLE_STUDENTS;
+/* HISTORY holds real month-over-month rows, only populated from an imported/connected
+   "Monthly History" sheet. Deliberately empty by default — the Trend chart shows an
+   honest placeholder instead of fabricated numbers until real data is provided. */
+let HISTORY = [];
+
+/* ============================================================
+   FILTER STATE
+============================================================ */
+function populateFilterOptions(){
+  const fill=(id,values)=>{const el=document.getElementById(id);
+    while(el.options.length>1) el.remove(1);
+    values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;el.appendChild(o);});};
+  fill('fLc',[...new Set(RAW.map(r=>r.name))].sort());
+  fill('fManager',[...new Set(RAW.map(r=>r.manager))].sort());
+  fill('fBranch',[...new Set(RAW.map(r=>r.branch))].sort());
+  fill('fCourse',[...new Set(RAW.map(r=>r.course))].sort());
+  fill('fBatch',[...new Set(RAW.map(r=>r.batch))].sort());
+}
+function getFiltered(){
+  const lc=document.getElementById('fLc').value, mgr=document.getElementById('fManager').value,
+    br=document.getElementById('fBranch').value, cr=document.getElementById('fCourse').value,
+    bt=document.getElementById('fBatch').value,
+    from=document.getElementById('fFrom').value, to=document.getElementById('fTo').value;
+  return RAW.filter(r=>
+    (!lc||r.name===lc)&&(!mgr||r.manager===mgr)&&(!br||r.branch===br)&&(!cr||r.course===cr)&&(!bt||r.batch===bt)&&
+    (!from||!r.reportDate||r.reportDate>=from)&&(!to||!r.reportDate||r.reportDate<=to)
+  );
+}
+function getFilteredStudents(data){
+  const lcNames=new Set(data.map(r=>r.name));
+  return STUDENTS.filter(s=>lcNames.has(s.lc));
+}
+
+/* ============================================================
+   HELPERS
+============================================================ */
+const sum=(arr,key)=>arr.reduce((a,r)=>a+(Number(r[key])||0),0);
+const fmtINR=n=>'₹'+(Math.round(n)||0).toLocaleString('en-IN');
+const fmtCr=n=>{n=Number(n)||0; return n>=10000000?'₹'+(n/10000000).toFixed(2)+'Cr':n>=100000?'₹'+(n/100000).toFixed(2)+'L':fmtINR(n);};
+const pct=(a,b)=>b?+(a/b*100).toFixed(1):0;
+function deltaSpan(v){const cls=v>=0?'up':'down';const sign=v>=0?'▲':'▼';return `<span class="k-delta ${cls}">${sign} ${Math.abs(v).toFixed(1)}%</span>`;}
+function gaugeColor(p){return p<60?'#FF4D4F':p<80?'#FFB800':'#00C896';}
+function tierColor(p,baseHex){return p<60?'#FF4D4F':baseHex;}
+const SECTION_COLOR={admissions:'#FFD700',revenue:'#00C896',collection:'#FFB800',quality:'#FF7EB6',productivity:'#00D9FF'};
+function makeGauge(hostEl,percent,color,label){
+  const p=Math.max(0,Math.min(100,percent));
+  hostEl.innerHTML=`<div class="gauge" style="background:conic-gradient(${color} ${p}%, rgba(255,255,255,.08) 0)">
+    <div class="inner"><div class="pct" style="color:${color}">${p.toFixed(0)}%</div></div></div>
+    <div class="gauge-label">${label}</div>`;
+}
+
+/* ============================================================
+   KPI SECTIONS
+============================================================ */
+const SECTIONS=[
+  {key:'admissions',theme:'blue',title:'Admissions',
+    kpis:(d)=>{
+      const target=sum(d,'admissionsTarget'), adm=sum(d,'admissions');
+      return [
+        ['Total Admissions',adm],
+        ['Admissions Target',target],
+        ['MTD Admissions',sum(d,'mtdAdmissions')],
+        ['Today Admissions',sum(d,'todayAdmissions')],
+        ['Admissions Growth %',(d.length?(sum(d,'admissionsGrowth')/d.length):0).toFixed(1)+'%',null,true],
+        ['Achievement %',pct(adm,target)]
+      ];
+    }},
+  {key:'revenue',theme:'green',title:'Revenue',
+    kpis:(d)=>{
+      const target=sum(d,'revenueTarget'), rev=sum(d,'revenue'), totalRevAll=rev;
+      const avgTicket=d.length?rev/sum(d,'admissions'):0;
+      return [
+        ['Total Revenue',fmtCr(rev)],
+        ['Revenue Target',fmtCr(target)],
+        ['Avg Ticket Size',fmtINR(avgTicket)],
+        ['Revenue Contribution %',pct(rev,sum(RAW,'revenue'))+'%'],
+        ['Revenue Growth %',(d.length?(sum(d,'revenueGrowth')/d.length):0).toFixed(1)+'%',null,true],
+        ['Achievement %',pct(rev,target)]
+      ];
+    }},
+  {key:'collection',theme:'orange',title:'Collection',
+    kpis:(d)=>{
+      const paid=sum(d,'paidAmount'), target=sum(d,'revenueTarget'), outstanding=sum(d,'outstanding');
+      return [
+        ['Total Paid Amount',fmtCr(paid)],
+        ['Outstanding Amount',fmtCr(outstanding)],
+        ['Overdue Amount',fmtCr(sum(d,'overdue'))],
+        ['Next EMI Due','05 Aug 2026'],
+        ['Recovery Rate %',pct(paid,sum(d,'revenue'))+'%'],
+        ['Achievement %',pct(paid,target)]
+      ];
+    }},
+  {key:'quality',theme:'pink',title:'Quality',
+    kpis:(d)=>{
+      const active=sum(d,'activeStudents'), disc=sum(d,'discontinued'), tot=active+disc;
+      const satisfaction=d.length?(sum(d,'satisfaction')/d.length):0;
+      return [
+        ['Active Students',active],
+        ['Discontinued Students',disc],
+        ['Discontinue %',pct(disc,tot)+'%'],
+        ['Refund Cases',sum(d,'refundCases')],
+        ['Student Satisfaction',satisfaction.toFixed(1)+'/5'],
+        ['Achievement %',pct(active,tot)]
+      ];
+    }},
+  {key:'productivity',theme:'cyan',title:'Productivity',
+    kpis:(d)=>{
+      const leads=sum(d,'leads'), contacted=sum(d,'contacted'), demo=sum(d,'demoGiven'), adm=sum(d,'admissions');
+      return [
+        ['Total Leads',leads],
+        ['Contacted Leads',contacted],
+        ['Demo Given',demo],
+        ['Follow-Up Pending',Math.max(0,contacted-demo)],
+        ['Contact %',pct(contacted,leads)+'%'],
+        ['Achievement %',pct(adm,leads)]
+      ];
+    }},
+];
+
+function renderSections(d){
+  const host=document.getElementById('kpiSectionsHost');
+  host.innerHTML='';
+  SECTIONS.forEach(sec=>{
+    const wrap=document.createElement('div');
+    wrap.className='kpi-section theme-'+sec.theme;
+    wrap.id='section-'+sec.key;
+    const kpis=sec.kpis(d);
+    const cardsHtml=kpis.slice(0,5).map(k=>{
+      const [label,value,delta,useValueAsDelta]=k;
+      return `<div class="kpi-card"><div class="k-label">${label}</div><div class="k-value">${value}</div>${useValueAsDelta?'':''}</div>`;
+    }).join('');
+    wrap.innerHTML=`
+      <div class="kpi-section-head"><div class="dot"></div><h2>${sec.title}</h2></div>
+      <div class="kpi-grid">${cardsHtml}<div class="gauge-card" id="gauge-${sec.key}"></div></div>`;
+    host.appendChild(wrap);
+    const achievement=parseFloat(kpis[5][1]);
+    makeGauge(document.getElementById('gauge-'+sec.key),achievement,tierColor(achievement,SECTION_COLOR[sec.key]),'Achievement');
+  });
+}
+
+/* ============================================================
+   CHARTS (instances kept for destroy/re-render on filter change)
+============================================================ */
+let charts={};
+function destroyChart(key){ if(charts[key]){charts[key].destroy(); delete charts[key];} }
+
+function renderTop10(d){
+  destroyChart('top10');
+  const sorted=[...d].sort((a,b)=>b.revenue-a.revenue).slice(0,10);
+  charts.top10=new Chart(document.getElementById('chartTop10'),{
+    type:'bar',
+    data:{labels:sorted.map(r=>r.name),
+      datasets:[
+        {label:'Revenue',data:sorted.map(r=>r.revenue),backgroundColor:'rgba(0,200,150,.75)',borderRadius:5,yAxisID:'y'},
+        {label:'Admissions',type:'line',data:sorted.map(r=>r.admissions),borderColor:'#A855F7',backgroundColor:'#A855F7',tension:.35,yAxisID:'y1',pointRadius:3}
+      ]},
+    options:chartOpts({dual:true})
+  });
+}
+function renderBottom10(d){
+  destroyChart('bottom10');
+  const sorted=[...d].sort((a,b)=>a.revenue-b.revenue).slice(0,10);
+  charts.bottom10=new Chart(document.getElementById('chartBottom10'),{
+    type:'bar',
+    data:{labels:sorted.map(r=>r.name),
+      datasets:[
+        {label:'Revenue',data:sorted.map(r=>r.revenue),backgroundColor:'rgba(255,77,79,.7)',borderRadius:5,yAxisID:'y'},
+        {label:'Admissions',type:'line',data:sorted.map(r=>r.admissions),borderColor:'#00D9FF',backgroundColor:'#00D9FF',tension:.35,yAxisID:'y1',pointRadius:3}
+      ]},
+    options:chartOpts({dual:true})
+  });
+}
+function renderDonut(d){
+  destroyChart('donut');
+  const sorted=[...d].sort((a,b)=>b.revenue-a.revenue);
+  const top=sorted.slice(0,6);
+  const othersRev=sum(sorted.slice(6),'revenue');
+  const labels=[...top.map(r=>r.name)]; const values=[...top.map(r=>r.revenue)];
+  if(othersRev>0){labels.push('Others'); values.push(othersRev);}
+  const palette=['#FFD700','#00C896','#FFB800','#FF7EB6','#00D9FF','#A855F7','#8FA5C4'];
+  charts.donut=new Chart(document.getElementById('chartDonut'),{
+    type:'doughnut',
+    data:{labels,datasets:[{data:values,backgroundColor:palette,borderColor:'#0B1D33',borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',
+      plugins:{legend:{position:'right',labels:{color:'#8FA5C4',boxWidth:10,font:{size:10}}},
+      tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${fmtCr(ctx.raw)}`}}}}
+  });
+}
+function chartOpts({dual=false}={}){
+  const base={
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#8FA5C4',boxWidth:10,font:{size:10}}},
+      tooltip:{mode:'index',intersect:false}},
+    scales:{
+      x:{ticks:{color:'#5B7290',font:{size:9},maxRotation:60,minRotation:40},grid:{color:'rgba(255,255,255,.04)'}},
+      y:{ticks:{color:'#5B7290',font:{size:9},callback:v=>fmtCr(v)},grid:{color:'rgba(255,255,255,.05)'}}
+    }
+  };
+  if(dual){
+    base.scales.y1={position:'right',ticks:{color:'#5B7290',font:{size:9}},grid:{drawOnChartArea:false}};
+  }
+  return base;
+}
+
+function renderCourseTable(d){
+  const byCourse={};
+  d.forEach(r=>{
+    byCourse[r.course]=byCourse[r.course]||{admissions:0,revenue:0,paid:0,discontinued:0};
+    const c=byCourse[r.course];
+    c.admissions+=r.admissions; c.revenue+=r.revenue; c.paid+=r.paidAmount; c.discontinued+=r.discontinued;
+  });
+  const rows=Object.entries(byCourse).map(([course,c])=>`
+    <tr><td><b>${course}</b></td><td>${c.admissions}</td><td>${fmtCr(c.revenue)}</td>
+    <td>${pct(c.paid,c.revenue)}%</td><td>${pct(c.discontinued,c.admissions)}%</td></tr>`).join('');
+  document.getElementById('courseTableBody').innerHTML=rows||'<tr><td colspan="5">No data</td></tr>';
+}
+
+/* -------- Lead funnel (custom SVG, no plugin dependency) -------- */
+function renderFunnel(d){
+  const leads=sum(d,'leads'), contacted=sum(d,'contacted'), demo=sum(d,'demoGiven'),
+    admission=sum(d,'admissions'), active=sum(d,'activeStudents');
+  const stages=[
+    ['Leads Received',leads,'#A855F7'],['Contacted',contacted,'#C084FC'],
+    ['Demo Given',demo,'#00C896'],['Admission',admission,'#FFD700'],['Active Students',active,'#84CC16']
+  ];
+  const max=stages[0][1]||1;
+  const w=100, h=stages.length*38;
+  let svg=`<svg viewBox="0 0 100 ${h}" width="100%" height="100%" preserveAspectRatio="none">`;
+  stages.forEach((s,i)=>{
+    const [label,val,color]=s;
+    const wPct=Math.max(14,val/max*94);
+    const x=(100-wPct)/2, y=i*38+4;
+    svg+=`<rect x="${x}" y="${y}" width="${wPct}" height="26" rx="4" fill="${color}" opacity="0.85"/>`;
+  });
+  svg+=`</svg>`;
+  const labelsHtml=stages.map(s=>`<div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--txt-dim);padding:3px 4px;">
+    <span>${s[0]}</span><b style="color:var(--txt)">${s[1].toLocaleString('en-IN')}</b></div>`).join('');
+  document.getElementById('funnelHost').innerHTML=`
+    <div style="display:grid;grid-template-columns:120px 1fr;gap:10px;height:100%;align-items:center;">
+      <div style="height:100%;">${svg}</div>
+      <div>${labelsHtml}</div>
+    </div>`;
+}
+
+function renderAchievementGauges(d){
+  const target=sum(d,'admissionsTarget'), adm=sum(d,'admissions');
+  const revTarget=sum(d,'revenueTarget'), rev=sum(d,'revenue');
+  const paid=sum(d,'paidAmount');
+  const leads=sum(d,'leads');
+  const admAch=pct(adm,target), revAch=pct(rev,revTarget), colAch=pct(paid,revTarget);
+  const convRate=pct(adm,leads), convAch=pct(convRate,20);
+  const items=[['Admissions',admAch],['Revenue',revAch],['Collection',colAch],['Conversion',convAch]];
+  const host=document.getElementById('achievementGauges');
+  host.innerHTML=items.map((_,i)=>`<div class="gauge-card" id="ag-${i}"></div>`).join('');
+  items.forEach((it,i)=>makeGauge(document.getElementById('ag-'+i),it[1],tierColor(it[1],'#84CC16'),it[0]));
+}
+
+function renderDiscontinue(d){
+  const disc=sum(d,'discontinued'), adm=sum(d,'admissions');
+  const avgTicket=adm?sum(d,'revenue')/adm:0;
+  const revLost=Math.round(disc*avgTicket);
+  const highRisk=d.filter(r=>pct(r.discontinued,r.admissions)>10).length;
+  document.getElementById('discontinueKpis').innerHTML=[
+    ['Total Discontinued',disc],['Discontinue %',pct(disc,adm)+'%'],
+    ['Revenue Lost',fmtCr(revLost)],['High Risk LCs',highRisk]
+  ].map(x=>`<div class="mini-kpi"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
+
+  destroyChart('discLc');
+  const top=[...d].sort((a,b)=>b.discontinued-a.discontinued).slice(0,8);
+  charts.discLc=new Chart(document.getElementById('chartDiscontinueLc'),{
+    type:'bar',
+    data:{labels:top.map(r=>r.name),datasets:[{label:'Discontinued',data:top.map(r=>r.discontinued),backgroundColor:'rgba(255,126,182,.75)',borderRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#5B7290',font:{size:9},maxRotation:60,minRotation:40},grid:{display:false}},
+        y:{ticks:{color:'#5B7290',font:{size:9}},grid:{color:'rgba(255,255,255,.05)'}}}}
+  });
+}
+
+function renderCollection(d,students){
+  const paid=sum(d,'paidAmount'), outstanding=sum(d,'outstanding'), overdue=sum(d,'overdue');
+  const list=students||[];
+  const today=new Date(); today.setHours(0,0,0,0);
+  let b0=0,b30=0,b60=0,b90=0,unknownAging=0;
+  list.forEach(s=>{
+    if(!s.balance||s.balance<=0) return;
+    const due=s.due?new Date(s.due):null;
+    if(!due||isNaN(due)){ unknownAging+=s.balance; return; }
+    const daysOverdue=Math.floor((today-due)/86400000);
+    if(daysOverdue<=0) return; // not yet due, not overdue
+    if(daysOverdue<=30) b0+=s.balance;
+    else if(daysOverdue<=60) b30+=s.balance;
+    else if(daysOverdue<=90) b60+=s.balance;
+    else b90+=s.balance;
+  });
+  const upcoming=list.filter(s=>s.balance>0&&s.due&&!isNaN(new Date(s.due))&&new Date(s.due)>=today)
+    .sort((a,b)=>new Date(a.due)-new Date(b.due));
+  const nextDue=upcoming.length?new Date(upcoming[0].due).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'No upcoming dues';
+  document.getElementById('collectionKpis').innerHTML=[
+    ['Total Paid',fmtCr(paid)],['Outstanding',fmtCr(outstanding)],
+    ['Overdue',fmtCr(overdue)],['Next EMI Due',nextDue]
+  ].map(x=>`<div class="mini-kpi"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
+
+  destroyChart('aging');
+  const buckets=[
+    ['0-30 Days',b0],['31-60 Days',b30],
+    ['61-90 Days',b60],['90+ Days',b90]
+  ];
+  charts.aging=new Chart(document.getElementById('chartAging'),{
+    type:'bar',
+    data:{labels:buckets.map(b=>b[0]),datasets:[{label:'Outstanding',data:buckets.map(b=>Math.round(b[1])),
+      backgroundColor:['#00C896','#FFB800','#FF7EB6','#FF4D4F'],borderRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#5B7290',font:{size:9}},grid:{display:false}},
+        y:{ticks:{color:'#5B7290',font:{size:9},callback:v=>fmtCr(v)},grid:{color:'rgba(255,255,255,.05)'}}}}
+  });
+}
+
+function renderTrend(d){
+  destroyChart('trend');
+  const wrap=document.getElementById('chartTrend').parentElement;
+  const existingNote=wrap.querySelector('.no-history-note');
+  if(existingNote) existingNote.remove();
+  document.getElementById('chartTrend').style.display='';
+
+  if(!HISTORY.length){
+    document.getElementById('chartTrend').style.display='none';
+    const note=document.createElement('div');
+    note.className='no-history-note';
+    note.style.cssText='height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--txt-faint);font-size:12.5px;padding:0 30px;';
+    note.textContent='No historical trend data imported yet. Add a sheet/tab named "Monthly History" (or "Trend") with columns Month, Admissions, Revenue, Collection, Discontinue %, Conversion % — via Import Data or your connected Google Sheet — to see real month-over-month trends here.';
+    wrap.appendChild(note);
+    return;
+  }
+  const rows=[...HISTORY].sort((a,b)=>(a.sortKey||0)-(b.sortKey||0));
+  const months=rows.map(r=>r.month);
+  charts.trend=new Chart(document.getElementById('chartTrend'),{
+    type:'line',
+    data:{labels:months,datasets:[
+      {label:'Admissions',data:rows.map(r=>r.admissions),borderColor:'#FFD700',backgroundColor:'#FFD700',tension:.35,yAxisID:'y'},
+      {label:'Revenue',data:rows.map(r=>r.revenue),borderColor:'#00C896',backgroundColor:'#00C896',tension:.35,yAxisID:'y'},
+      {label:'Collection',data:rows.map(r=>r.collection),borderColor:'#FFB800',backgroundColor:'#FFB800',tension:.35,yAxisID:'y'},
+      {label:'Discontinue %',data:rows.map(r=>r.discPct),borderColor:'#FF7EB6',backgroundColor:'#FF7EB6',tension:.35,yAxisID:'y1',borderDash:[4,3]},
+      {label:'Conversion %',data:rows.map(r=>r.convPct),borderColor:'#00D9FF',backgroundColor:'#00D9FF',tension:.35,yAxisID:'y1',borderDash:[4,3]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#8FA5C4',boxWidth:10,font:{size:10}}}},
+      scales:{
+        x:{ticks:{color:'#5B7290',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#5B7290',font:{size:9},callback:v=>fmtCr(v)},grid:{color:'rgba(255,255,255,.05)'}},
+        y1:{position:'right',ticks:{color:'#5B7290',font:{size:9},callback:v=>v+'%'},grid:{drawOnChartArea:false}}
+      }}
+  });
+}
+
+function renderManagerTable(d){
+  const byMgr={};
+  d.forEach(r=>{
+    byMgr[r.manager]=byMgr[r.manager]||{lcs:new Set(),admissions:0,revenue:0,paid:0,revenueTarget:0};
+    const m=byMgr[r.manager];
+    m.lcs.add(r.name); m.admissions+=r.admissions; m.revenue+=r.revenue; m.paid+=r.paidAmount; m.revenueTarget+=r.revenueTarget;
+  });
+  const rows=Object.entries(byMgr).map(([mgr,m])=>`
+    <tr><td><b>${mgr}</b></td><td>${m.lcs.size}</td><td>${m.admissions}</td><td>${fmtCr(m.revenue)}</td>
+    <td>${pct(m.paid,m.revenue)}%</td><td>${pct(m.revenue,m.revenueTarget)}%</td></tr>`).join('');
+  document.getElementById('managerTableBody').innerHTML=rows||'<tr><td colspan="6">No data</td></tr>';
+}
+
+function renderScorecard(d){
+  const rows=d.map(r=>{
+    const admissionScore=Math.min(100,pct(r.admissions,r.admissionsTarget));
+    const revenueScore=Math.min(100,pct(r.revenue,r.revenueTarget));
+    const collectionScore=Math.min(100,pct(r.paidAmount,r.revenue));
+    const conversionScore=Math.min(100,pct(r.admissions,r.leads)*4);
+    const retentionScore=Math.min(100,pct(r.activeStudents,r.admissions));
+    const attendanceScore=r.attendanceScore;
+    const total=+((admissionScore+revenueScore+collectionScore+conversionScore+retentionScore+attendanceScore)/6).toFixed(1);
+    return {name:r.name,admissionScore,revenueScore,collectionScore,conversionScore,retentionScore,attendanceScore,total};
+  }).sort((a,b)=>b.total-a.total);
+  const html=rows.map((r,i)=>`
+    <tr><td><b>${r.name}</b></td><td>${r.admissionScore.toFixed(0)}</td><td>${r.revenueScore.toFixed(0)}</td>
+    <td>${r.collectionScore.toFixed(0)}</td><td>${r.conversionScore.toFixed(0)}</td><td>${r.retentionScore.toFixed(0)}</td>
+    <td>${r.attendanceScore}</td><td><b>${r.total}</b></td><td>#${i+1}</td></tr>`).join('');
+  document.getElementById('scorecardBody').innerHTML=html||'<tr><td colspan="9">No data</td></tr>';
+}
+
+function renderStudentTable(students){
+  const html=students.map(s=>`
+    <tr><td><b>${s.name}</b></td><td>${s.lc}</td><td>${s.course}</td><td>${fmtINR(s.fee)}</td>
+    <td>${fmtINR(s.paid)}</td><td>${fmtINR(s.balance)}</td><td>${s.due}</td>
+    <td><span class="pill risk-${s.risk}">${s.risk}</span></td></tr>`).join('');
+  document.getElementById('studentTableBody').innerHTML=html||'<tr><td colspan="8">No students match current filters</td></tr>';
+}
+
+/* ============================================================
+   MASTER RENDER
+============================================================ */
+function renderAll(){
+  const d=getFiltered();
+  const students=getFilteredStudents(d);
+  document.getElementById('totalLcWidget').textContent=RAW.length;
+  renderSections(d);
+  renderTop10(d); renderBottom10(d); renderDonut(d); renderCourseTable(d);
+  renderFunnel(d); renderAchievementGauges(d); renderDiscontinue(d); renderCollection(d,students);
+  renderTrend(d); renderManagerTable(d); renderScorecard(d); renderStudentTable(students);
+  document.getElementById('lastUpdated').textContent=new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+}
+
+['fLc','fManager','fBranch','fCourse','fBatch','fFrom','fTo'].forEach(id=>
+  document.getElementById(id).addEventListener('change',renderAll)
+);
+document.getElementById('refreshBtn').addEventListener('click',renderAll);
+
+/* ============================================================
+   DATA IMPORT (Excel .xlsx/.xls or .csv)
+   Expected columns (case-insensitive, flexible naming) on the first sheet — one row per LC:
+     LC Name / Name, Branch, Course, Manager, Batch,
+     Admissions Target, Admissions, Revenue Target, Revenue,
+     Paid Amount, Outstanding, Overdue, Discontinued, Active Students,
+     Leads, Contacted, Demo Given, Refund Cases, Satisfaction,
+     Today Admissions, MTD Admissions, Admissions Growth %, Revenue Growth %, Attendance Score
+   An optional second sheet named "Students" (or any sheet with Student Name/Fee columns) — one row per student:
+     Student Name, LC Name, Course, Fee, Paid, Balance, Due Date, Risk
+============================================================ */
+function getVal(row,keys){
+  for(const k of keys){
+    const found=Object.keys(row).find(rk=>rk.trim().toLowerCase()===k.toLowerCase());
+    if(found!==undefined && row[found]!==undefined && row[found]!=='') return row[found];
+  }
+  return undefined;
+}
+function num(v,fallback=0){ if(v===undefined||v===null||v==='') return fallback; const n=Number(String(v).replace(/[^\d.\-]/g,'')); return isNaN(n)?fallback:n; }
+
+function mapLcRow(row,i){
+  const name=getVal(row,['LC Name','Name','LC'])||('LC '+(i+1));
+  const admissionsTarget=num(getVal(row,['Admissions Target','Admission Target']),0);
+  const admissions=num(getVal(row,['Admissions','Total Admissions']),0);
+  const revenueTarget=num(getVal(row,['Revenue Target']),0);
+  const revenue=num(getVal(row,['Revenue','Total Revenue']),0);
+  const paidAmount=num(getVal(row,['Paid Amount','Total Paid Amount','Paid']),0);
+  const revenueCalc=revenue||paidAmount;
+  const rawDate=getVal(row,['Report Date','As Of Date','Date']);
+  let reportDate='';
+  if(rawDate){
+    const dt=(rawDate instanceof Date)?rawDate:new Date(rawDate);
+    if(!isNaN(dt)) reportDate=dt.toISOString().slice(0,10);
+  }
+  return {
+    id:getVal(row,['LC ID','ID'])||('LC'+(1000+i)),
+    name, branch:getVal(row,['Branch'])||'Unassigned', course:getVal(row,['Course'])||'Unassigned', reportDate,
+    manager:getVal(row,['Manager Name','Manager'])||'Unassigned', batch:getVal(row,['Batch'])||'',
+    admissionsTarget, admissions, revenueTarget, revenue:revenueCalc, paidAmount,
+    outstanding:num(getVal(row,['Outstanding Amount','Outstanding']), Math.max(0,revenueCalc-paidAmount)),
+    overdue:num(getVal(row,['Overdue Amount','Overdue']),0),
+    discontinued:num(getVal(row,['Discontinued Students','Discontinued']),0),
+    activeStudents:num(getVal(row,['Active Students']), Math.max(0,admissions-num(getVal(row,['Discontinued Students','Discontinued']),0))),
+    leads:num(getVal(row,['Total Leads','Leads']),0),
+    contacted:num(getVal(row,['Contacted Leads','Contacted']),0),
+    demoGiven:num(getVal(row,['Demo Given']),0),
+    refundCases:num(getVal(row,['Refund Cases']),0),
+    satisfaction:num(getVal(row,['Student Satisfaction Score','Satisfaction']),4),
+    todayAdmissions:num(getVal(row,['Today Admissions']),0),
+    mtdAdmissions:num(getVal(row,['MTD Admissions']),0),
+    admissionsGrowth:num(getVal(row,['Admissions Growth %','Admissions Growth']),0),
+    revenueGrowth:num(getVal(row,['Revenue Growth %','Revenue Growth']),0),
+    attendanceScore:num(getVal(row,['Attendance Score']),80)
+  };
+}
+function mapStudentRow(row){
+  const fee=num(getVal(row,['Fee','Committed Fee']),0);
+  const paid=num(getVal(row,['Paid']),0);
+  const balance=num(getVal(row,['Balance']), Math.max(0,fee-paid));
+  const balancePct=fee?balance/fee:0;
+  return {
+    name:getVal(row,['Student Name','Name'])||'Unnamed Student',
+    lc:getVal(row,['LC Name','LC'])||'Unassigned',
+    course:getVal(row,['Course'])||'Unassigned',
+    fee, paid, balance,
+    due:getVal(row,['Due Date','Next EMI Due'])||'',
+    risk:getVal(row,['Risk'])|| (balancePct>0.5?'High':balancePct>0.15?'Medium':'Low')
+  };
+}
+
+const MONTH_ORDER={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function mapHistoryRow(row,i){
+  const rawMonth=getVal(row,['Month','Report Month']);
+  let sortKey=i, label=String(rawMonth??('Row '+(i+1)));
+  if(rawMonth instanceof Date){
+    sortKey=rawMonth.getFullYear()*12+rawMonth.getMonth();
+    label=rawMonth.toLocaleDateString('en-IN',{month:'short',year:'2-digit'});
+  } else if(typeof rawMonth==='string'){
+    const m=rawMonth.trim().toLowerCase().match(/^([a-z]{3,})[\s\-']*?(\d{2,4})?/);
+    if(m && MONTH_ORDER[m[1].slice(0,3)]){
+      const yr=m[2]?(m[2].length===2?2000+ +m[2]:+m[2]):2000;
+      sortKey=yr*12+MONTH_ORDER[m[1].slice(0,3)];
+    }
+  }
+  return {
+    month:label, sortKey,
+    admissions:num(getVal(row,['Admissions']),0),
+    revenue:num(getVal(row,['Revenue']),0),
+    collection:num(getVal(row,['Collection','Paid Amount','Paid']),0),
+    discPct:num(getVal(row,['Discontinue %','Discontinue']),0),
+    convPct:num(getVal(row,['Conversion %','Conversion']),0)
+  };
+}
+function setImportStatus(msg,cls){
+  const el=document.getElementById('importStatus');
+  el.textContent=msg; el.className='import-status'+(cls?' '+cls:'');
+}
+
+document.getElementById('importBtn').addEventListener('click',()=>document.getElementById('importFile').click());
+
+document.getElementById('importFile').addEventListener('change',(e)=>{
+  const file=e.target.files[0]; if(!file) return;
+  setImportStatus('Reading '+file.name+'…');
+  const reader=new FileReader();
+  reader.onload=(evt)=>{
+    try{
+      const wb=XLSX.read(evt.target.result,{type:'array',cellDates:true});
+      const sheetNames=wb.SheetNames;
+      const studentsSheetName=sheetNames.find(n=>/student/i.test(n));
+      const historySheetName=sheetNames.find(n=>/history|trend|monthly/i.test(n));
+      const lcSheetName=sheetNames.find(n=>!/student/i.test(n)&&!/history|trend|monthly/i.test(n))||sheetNames[0];
+
+      const lcRows=XLSX.utils.sheet_to_json(wb.Sheets[lcSheetName],{defval:''});
+      if(!lcRows.length){ setImportStatus('No rows found in "'+lcSheetName+'".','err'); return; }
+      const newRaw=lcRows.map(mapLcRow);
+
+      let newStudents=STUDENTS, newHistory=HISTORY;
+      if(studentsSheetName){
+        const stuRows=XLSX.utils.sheet_to_json(wb.Sheets[studentsSheetName],{defval:''});
+        if(stuRows.length) newStudents=stuRows.map(mapStudentRow);
+      }
+      if(historySheetName){
+        const histRows=XLSX.utils.sheet_to_json(wb.Sheets[historySheetName],{defval:''});
+        if(histRows.length) newHistory=histRows.map(mapHistoryRow);
+      }
+
+      RAW=newRaw; STUDENTS=newStudents; HISTORY=newHistory;
+      populateFilterOptions();
+      ['fLc','fManager','fBranch','fCourse','fBatch','fFrom','fTo'].forEach(id=>document.getElementById(id).value='');
+      renderAll();
+      setImportStatus('Imported '+newRaw.length+' LC row(s)'+(studentsSheetName?' + '+newStudents.length+' student row(s)':'')+(historySheetName?' + '+newHistory.length+' history row(s)':'')+' from '+file.name,'ok');
+    }catch(err){
+      console.error(err);
+      setImportStatus('Could not read that file. Check it\'s a valid Excel/CSV export.','err');
+    }
+  };
+  reader.onerror=()=>setImportStatus('Failed to read the file.','err');
+  reader.readAsArrayBuffer(file);
+  e.target.value='';
+});
+
+document.getElementById('resetDataBtn').addEventListener('click',()=>{
+  RAW=SAMPLE_RAW; STUDENTS=SAMPLE_STUDENTS; HISTORY=[];
+  GSHEET_AUTO=false; if(gsheetTimer){clearInterval(gsheetTimer); gsheetTimer=null;}
+  document.getElementById('gsheetBtn').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Connect Google Sheet';
+  populateFilterOptions();
+  ['fLc','fManager','fBranch','fCourse','fBatch','fFrom','fTo'].forEach(id=>document.getElementById(id).value='');
+  renderAll();
+  setImportStatus('Reset to sample data.','ok');
+});
+
+/* ============================================================
+   GOOGLE SHEETS LIVE SYNC
+   Reads directly from a published Google Sheet's CSV export (per tab),
+   using the same mapLcRow/mapStudentRow/mapHistoryRow parsers as file import.
+   Requires the Sheet's sharing set to "Anyone with the link – Viewer".
+
+   For a dashboard everyone on the team sees the same live data on load
+   (not just the browser that "connected" it), fill in SHEET_CONFIG below
+   once and redeploy — no need to click Connect each time.
+============================================================ */
+const SHEET_CONFIG = {
+  sheetId:'',              // paste the ID from your sheet's URL, e.g. the part after /d/ and before /edit
+  lcTab:'LC Data',         // tab name with one row per LC (required)
+  studentsTab:'Students',  // tab name with one row per student (optional — leave '' to skip)
+  historyTab:'Monthly History', // tab name with monthly trend rows (optional — leave '' to skip)
+  autoRefreshSeconds:120   // how often to re-pull while connected; 0 disables auto-refresh
+};
+
+let gsheetTimer=null;
+let GSHEET_AUTO=false;
+
+function sheetCsvUrl(id,tab){
+  return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}`;
+}
+async function fetchSheetRows(id,tab){
+  const res=await fetch(sheetCsvUrl(id,tab),{cache:'no-store'});
+  if(!res.ok) throw new Error('HTTP '+res.status+' — check the sheet is shared and the tab name is exact');
+  const csv=await res.text();
+  if(/^\s*<!DOCTYPE html/i.test(csv)) throw new Error('Got a login page instead of data — the sheet isn\'t shared publicly ("Anyone with the link – Viewer")');
+  const wb=XLSX.read(csv,{type:'string'});
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+}
+function setGsheetBtnLabel(connected){
+  const btn=document.getElementById('gsheetBtn');
+  btn.innerHTML=connected
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>Live Sync ON (tap to stop)'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Connect Google Sheet';
+}
+async function connectGoogleSheet(sheetId,lcTab,studentsTab,historyTab,startAutoRefresh){
+  setImportStatus('Connecting to Google Sheet…');
+  try{
+    const lcRows=await fetchSheetRows(sheetId,lcTab);
+    if(!lcRows.length){ setImportStatus('No rows found in tab "'+lcTab+'".','err'); return; }
+    let newStudents=STUDENTS, newHistory=HISTORY;
+    if(studentsTab){
+      try{ const rows=await fetchSheetRows(sheetId,studentsTab); if(rows.length) newStudents=rows.map(mapStudentRow); }
+      catch(e){ console.warn('Students tab sync skipped:',e.message); }
+    }
+    if(historyTab){
+      try{ const rows=await fetchSheetRows(sheetId,historyTab); if(rows.length) newHistory=rows.map(mapHistoryRow); }
+      catch(e){ console.warn('History tab sync skipped:',e.message); }
+    }
+    RAW=lcRows.map(mapLcRow); STUDENTS=newStudents; HISTORY=newHistory;
+    populateFilterOptions();
+    renderAll();
+    setImportStatus('Live-synced '+RAW.length+' LC row(s) from Google Sheets · '+new Date().toLocaleTimeString('en-IN'),'ok');
+    if(startAutoRefresh){
+      GSHEET_AUTO=true; setGsheetBtnLabel(true);
+      if(gsheetTimer) clearInterval(gsheetTimer);
+      if(SHEET_CONFIG.autoRefreshSeconds>0){
+        gsheetTimer=setInterval(()=>connectGoogleSheet(sheetId,lcTab,studentsTab,historyTab,false),SHEET_CONFIG.autoRefreshSeconds*1000);
+      }
+    }
+  }catch(err){
+    console.error(err);
+    setImportStatus('Google Sheet sync failed: '+err.message,'err');
+  }
+}
+
+document.getElementById('gsheetBtn').addEventListener('click',()=>{
+  if(GSHEET_AUTO){
+    GSHEET_AUTO=false;
+    if(gsheetTimer){ clearInterval(gsheetTimer); gsheetTimer=null; }
+    setGsheetBtnLabel(false);
+    setImportStatus('Live sync stopped.','ok');
+    return;
+  }
+  const url=window.prompt(
+    'Paste your Google Sheet share link.\nMake sure sharing is set to "Anyone with the link – Viewer" first.',
+    SHEET_CONFIG.sheetId?('https://docs.google.com/spreadsheets/d/'+SHEET_CONFIG.sheetId+'/edit'):''
+  );
+  if(!url) return;
+  const idMatch=url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+  if(!idMatch){ setImportStatus('Could not find a Sheet ID in that link.','err'); return; }
+  const sheetId=idMatch[1];
+  const lcTab=window.prompt('Tab name with your LC data (one row per LC):',SHEET_CONFIG.lcTab)||SHEET_CONFIG.lcTab;
+  const studentsTab=window.prompt('Tab name with Student data (leave blank to skip):',SHEET_CONFIG.studentsTab)||'';
+  const historyTab=window.prompt('Tab name with Monthly History (leave blank to skip):',SHEET_CONFIG.historyTab)||'';
+  connectGoogleSheet(sheetId,lcTab,studentsTab,historyTab,true);
+});
+
+populateFilterOptions();
+renderAll();
+
+/* Auto-connect on page load if SHEET_CONFIG.sheetId is pre-filled above —
+   this is what makes the dashboard "live" for every visitor without them
+   having to click Connect. */
+if(SHEET_CONFIG.sheetId){
+  connectGoogleSheet(SHEET_CONFIG.sheetId,SHEET_CONFIG.lcTab,SHEET_CONFIG.studentsTab,SHEET_CONFIG.historyTab,true);
+}
+</script>
+</body>
+</html>
